@@ -101,7 +101,7 @@ button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
   <div class="scrim" id="scrim"></div>
   <div class="panel">
     <div class="grab"></div>
-    <div class="ph"><label class="search"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="사료 검색 (예: kd, renal, 엔케어)" autocomplete="off" aria-label="사료 검색"></label><button type="button" class="close" id="close">닫기</button></div>
+    <div class="ph"><label class="search"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="검색 (예: 인테, 저지방, 신장 캔)" autocomplete="off" aria-label="사료 검색"></label><button type="button" class="close" id="close">닫기</button></div>
     <div class="tabs" id="tabs"></div>
     <div class="items" id="items"></div>
   </div>
@@ -116,8 +116,46 @@ const FOODS=RAW.map(([raw,k],i)=>{
   const sp=/^\(C\/F\)/i.test(raw)?"공용":/^\(F\)/i.test(raw)?"고양이":/^\(C\)/i.test(raw)?"강아지":"기타";
   let n=raw.replace(/^\((C\/F|C|F)\)\s*/i,"").replace(/\s+[vx]$/i,"").replace(/([^\s])[vx]$/,(m,a)=>/[가-힣]/.test(a)?a:m).trim();
   const liq=/l(i)?quid/i.test(raw);
-  return {i,raw,n,k,sp,u:liq?"ml":"g",key:(raw+" "+n).toLowerCase().replace(/[\s\/\-()&]/g,"")};
+  return {i,raw,n,k,sp,u:liq?"ml":"g",key:norm(raw+" "+n)};
 });
+/* 뜻으로 찾기: 검색어가 아래 별칭 중 하나와 앞부분만 맞아도 그 묶음의 사료가 모두 나온다 */
+const GROUPS=[
+  [/inte|intestinal|gi\b|gi\/a|gi |i\/d|biome|인테|lquid|vom/i,"장 소화 위장 장염 설사 구토 인테 인테스티널 intestinal gastro 가스트로 gi 지아이 id 아이디 바이옴 biome"],
+  [/low ?fat|inte low|lowfat/i,"저지방 로우팻 로우펫 로팻 lowfat 지방 췌장 췌장염 고지혈"],
+  [/renal|k\/d/i,"신장 신부전 콩팥 레날 레널 리날 리널 래날 renal kidney kd 케이디 ckd"],
+  [/urinary|s\/o|c\/d/i,"비뇨 요로 방광 결석 스트루바이트 유리너리 유리나리 유리네리 urinary so 에스오 cd 씨디 flutd"],
+  [/hepatic/i,"간 간질환 헤파틱 헤파틱 헤페틱 hepatic liver 리버"],
+  [/cadiac|cardiac/i,"심장 카디악 카디악 카디엑 cardiac heart"],
+  [/recovery|a\/d|high energy|엔케어|벳큐어|e\/a|v\/a/i,"회복 리커버리 recovery ad 에이디 고칼로리 고열량 하이에너지 highenergy 식욕 강급 식욕부진 입원 영양"],
+  [/w\/d|r\/d/i,"체중 다이어트 비만 감량 혈당 당뇨 wd 더블유디 rd 알디 weight"],
+  [/hypo|하이포|z\/d/i,"알러지 알레르기 피부 하이포 하이포알러지 hypo hypoallergenic 가수분해 zd 지디"],
+  [/puppy|kitten|키튼|starter|스타터|mother|mather/i,"어린 새끼 아기 퍼피 puppy 키튼 kitten 스타터 starter 마더 베이비 baby 이유 성장"],
+  [/l(i)?quid|엔케어|벳큐어/i,"리퀴드 리퀘드 리큐드 liquid 액상 유동식 콧줄 튜브 피딩튜브 주사기"],
+  [/캔|파우치|습|pouch|스틱|벳큐어/i,"캔 습식 wet 파우치 pouch can 스틱 무스"],
+  [/건|anf|나샘/i,"건 건사료 dry 키블 kibble"],
+  [/츄르/i,"간식 츄르 추르 쮸르 챠오 차오 treat"]
+];
+const SPW=[["고양이","고양이 냥 냥이 묘 cat feline 캣"],["강아지","강아지 개 멍 견 dog canine 독"]];
+function norm(s){return String(s).toLowerCase().replace(/[\s\/\-()&.,]/g,"")}
+const ali=s=>s.split(" ").map(norm).filter(Boolean);
+function near(a,b){/* 글자 하나 다름·빠짐·더함까지 허용 */
+  if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;
+  while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;
+    if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}
+  return d+(a.length-i)+(b.length-j)<=1}
+const aliasHit=(tok,list)=>list.some(a=>a===tok||(tok.length>=2&&a.startsWith(tok))||(a.length>=2&&tok.startsWith(a))||(tok.length>=3&&near(tok,a.slice(0,tok.length))));
+const GR=GROUPS.map(([re,w])=>[re,ali(w)]),SP=SPW.map(([s,w])=>[s,ali(w)]);
+function score(f,toks){
+  let s=0;
+  for(const t of toks){
+    if(f.key.includes(t)){s+=3;continue}
+    const sp=SP.find(([,a])=>aliasHit(t,a));
+    if(sp&&(f.sp===sp[0]||f.sp==="공용")){s+=1;continue}
+    if(GR.some(([re,a])=>re.test(f.raw)&&aliasHit(t,a))){s+=2;continue}
+    return 0;
+  }
+  return s;
+}
 let st={food:null,n:2,tab:"전체"};
 try{const s=JSON.parse(localStorage.getItem("fc2")||"null");if(s){st=Object.assign(st,s.st);$("bw").value=s.bw||"";$("fac").value=s.fac||""}}catch(e){}
 $("seg").innerHTML=FREQ.map(([n,l])=>`<button type="button" data-n="${n}"><b>${n}</b><small>${l}</small></button>`).join("");
@@ -139,9 +177,9 @@ function calc(){
   try{localStorage.setItem("fc2",JSON.stringify({st,bw:$("bw").value,fac:$("fac").value}))}catch(e){}
 }
 function list(){
-  const q=$("q").value.toLowerCase().replace(/[\s\/\-()&]/g,"");
+  const toks=$("q").value.trim().split(/\s+/).map(norm).filter(Boolean),q=toks.length>0;
   document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===st.tab));
-  const it=FOODS.filter(f=>(st.tab==="전체"||f.sp===st.tab||(st.tab!=="공용"&&f.sp==="공용"))&&(!q||f.key.includes(q)));
+  const it=FOODS.filter(f=>st.tab==="전체"||f.sp===st.tab||(st.tab!=="공용"&&f.sp==="공용")).map(f=>({f,s:q?score(f,toks):1})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s||a.f.n.localeCompare(b.f.n,"ko")).map(x=>x.f);
   const row=f=>`<button type="button" class="it" data-i="${f.i}" aria-selected="${f.i===st.food}"><span class="n">${esc(f.n)}</span>${st.tab==="전체"?`<span class="tag">${f.sp}</span>`:""}<span class="kc">${f.k} kcal/${f.u}</span></button>`;
   if(!it.length){$("items").innerHTML=`<div class="none">‘${esc($("q").value)}’ 검색 결과가 없습니다</div>`;return}
   const order=["고양이","강아지","공용","기타"];
