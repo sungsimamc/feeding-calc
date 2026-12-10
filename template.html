@@ -118,22 +118,49 @@ const FOODS=RAW.map(([raw,k],i)=>{
   const liq=/l(i)?quid/i.test(raw);
   return {i,raw,n,k,sp,u:liq?"ml":"g",key:norm(raw+" "+n)};
 });
-/* 뜻으로 찾기: 검색어가 아래 별칭 중 하나와 앞부분만 맞아도 그 묶음의 사료가 모두 나온다 */
-const GROUPS=[
-  [/inte|intestinal|gi\b|gi\/a|gi |i\/d|biome|인테|lquid|vom/i,"장 소화 위장 장염 설사 구토 인테 인테스티널 intestinal gastro 가스트로 gi 지아이 id 아이디 바이옴 biome"],
-  [/low ?fat|inte low|lowfat/i,"저지방 로우팻 로우펫 로팻 lowfat 지방 췌장 췌장염 고지혈"],
-  [/renal|k\/d/i,"신장 신부전 콩팥 레날 레널 리날 리널 래날 renal kidney kd 케이디 ckd"],
-  [/urinary|s\/o|c\/d/i,"비뇨 요로 방광 결석 스트루바이트 유리너리 유리나리 유리네리 urinary so 에스오 cd 씨디 flutd"],
-  [/hepatic/i,"간 간질환 헤파틱 헤파틱 헤페틱 hepatic liver 리버"],
-  [/cadiac|cardiac/i,"심장 카디악 카디악 카디엑 cardiac heart"],
-  [/recovery|a\/d|high energy|엔케어|벳큐어|e\/a|v\/a/i,"회복 리커버리 recovery ad 에이디 고칼로리 고열량 하이에너지 highenergy 식욕 강급 식욕부진 입원 영양"],
-  [/w\/d|r\/d/i,"체중 다이어트 비만 감량 혈당 당뇨 wd 더블유디 rd 알디 weight"],
-  [/hypo|하이포|z\/d/i,"알러지 알레르기 피부 하이포 하이포알러지 hypo hypoallergenic 가수분해 zd 지디"],
-  [/puppy|kitten|키튼|starter|스타터|mother|mather/i,"어린 새끼 아기 퍼피 puppy 키튼 kitten 스타터 starter 마더 베이비 baby 이유 성장"],
-  [/l(i)?quid|엔케어|벳큐어/i,"리퀴드 리퀘드 리큐드 liquid 액상 유동식 콧줄 튜브 피딩튜브 주사기"],
+/* 검색: 제품명(인테, kd …)은 그 제품만, 카테고리(소화기, 신장 …)는 그 묶음 전체 */
+const NAMES=[
+  [/inte|intestinal|인테/i,"인테 인테스티널 인테스티날 intestinal inte"],
+  [/gi\b|gi\/a|gastro/i,"gi 지아이 가스트로 gastro gastrointestinal"],
+  [/i\/d/i,"id 아이디"],
+  [/biome/i,"biome 바이옴"],
+  [/low ?fat|lowfat|inte low/i,"로우팻 로우펫 로팻 lowfat"],
+  [/k\/d/i,"kd 케이디"],
+  [/renal/i,"renal 레날 레널 리날 리널 래날"],
+  [/urinary/i,"urinary 유리너리 유리나리 유리네리"],
+  [/s\/o/i,"so 에스오"],
+  [/c\/d/i,"cd 씨디"],
+  [/hepatic/i,"hepatic 헤파틱 헤페틱"],
+  [/cadiac|cardiac/i,"cardiac 카디악 카디엑"],
+  [/recovery/i,"recovery 리커버리"],
+  [/a\/d/i,"ad 에이디"],
+  [/high energy/i,"highenergy 하이에너지"],
+  [/hypo|하이포/i,"hypo 하이포 하이포알러지 hypoallergenic"],
+  [/z\/d/i,"zd 지디"],
+  [/w\/d/i,"wd 더블유디"],
+  [/r\/d/i,"rd 알디"],
+  [/puppy/i,"puppy 퍼피"],
+  [/kitten|키튼/i,"kitten 키튼"],
+  [/starter|스타터/i,"starter 스타터"],
+  [/mother|mather/i,"mother 마더 베이비 baby"],
+  [/l(i)?quid/i,"liquid 리퀴드 리퀘드 리큐드"],
+  [/츄르/i,"츄르 추르 쮸르 챠오 차오"]
+];
+const CATS=[
+  [/inte|intestinal|gi\b|gi\/a|i\/d|biome|인테|lquid|vom/i,"소화기 소화 장 위장 장염 장질환 설사 구토"],
+  [/low ?fat|inte low|lowfat/i,"저지방 지방 췌장 췌장염 고지혈"],
+  [/renal|k\/d/i,"신장 신부전 콩팥 kidney ckd"],
+  [/urinary|s\/o|c\/d/i,"비뇨 비뇨기 요로 방광 결석 스트루바이트 flutd"],
+  [/hepatic/i,"간 간질환 liver 리버"],
+  [/cadiac|cardiac/i,"심장 heart"],
+  [/recovery|a\/d|high energy|엔케어|벳큐어|e\/a|v\/a/i,"회복 고칼로리 고열량 식욕 강급 식욕부진 영양"],
+  [/w\/d|r\/d/i,"체중 다이어트 비만 감량 혈당 당뇨 weight"],
+  [/hypo|하이포|z\/d/i,"알러지 알레르기 피부 가수분해"],
+  [/puppy|kitten|키튼|starter|스타터|mother|mather/i,"어린 새끼 아기 이유 성장 자견 자묘"],
+  [/l(i)?quid|엔케어|벳큐어/i,"유동식 액상 콧줄 튜브 피딩튜브"],
   [/캔|파우치|습|pouch|스틱|벳큐어/i,"캔 습식 wet 파우치 pouch can 스틱 무스"],
   [/건|anf|나샘/i,"건 건사료 dry 키블 kibble"],
-  [/츄르/i,"간식 츄르 추르 쮸르 챠오 차오 treat"]
+  [/츄르/i,"간식 treat"]
 ];
 const SPW=[["고양이","고양이 냥 냥이 묘 cat feline 캣"],["강아지","강아지 개 멍 견 dog canine 독"]];
 function norm(s){return String(s).toLowerCase().replace(/[\s\/\-()&.,]/g,"")}
@@ -144,14 +171,17 @@ function near(a,b){/* 글자 하나 다름·빠짐·더함까지 허용 */
     if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}
   return d+(a.length-i)+(b.length-j)<=1}
 const aliasHit=(tok,list)=>list.some(a=>a===tok||(tok.length>=2&&a.startsWith(tok))||(a.length>=2&&tok.startsWith(a))||(tok.length>=3&&near(tok,a.slice(0,tok.length))));
-const GR=GROUPS.map(([re,w])=>[re,ali(w)]),SP=SPW.map(([s,w])=>[s,ali(w)]);
+const NM=NAMES.map(([re,w])=>[re,ali(w)]),CT=CATS.map(([re,w])=>[re,ali(w)]),SP=SPW.map(([s,w])=>[s,ali(w)]);
 function score(f,toks){
   let s=0;
   for(const t of toks){
-    if(f.key.includes(t)){s+=3;continue}
     const sp=SP.find(([,a])=>aliasHit(t,a));
-    if(sp&&(f.sp===sp[0]||f.sp==="공용")){s+=1;continue}
-    if(GR.some(([re,a])=>re.test(f.raw)&&aliasHit(t,a))){s+=2;continue}
+    if(sp){if(f.sp===sp[0]||f.sp==="공용"){s+=1;continue}return 0}
+    const nm=NM.filter(([,a])=>aliasHit(t,a));
+    if(nm.length){if(nm.some(([re])=>re.test(f.raw))){s+=3;continue}return 0}
+    const ct=CT.filter(([,a])=>aliasHit(t,a));
+    if(ct.length){if(ct.some(([re])=>re.test(f.raw))||f.key.includes(t)){s+=2;continue}return 0}
+    if(f.key.includes(t)){s+=3;continue}
     return 0;
   }
   return s;
